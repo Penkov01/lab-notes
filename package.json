@@ -1,7 +1,7 @@
 {
   "name": "lab-notes",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.4.0",
   "type": "module",
   "description": "Personal offline-first notes about laboratory analyzers (Bulgarian UI).",
   "scripts": {
@@ -31,6 +31,7 @@
     "@tiptap/pm": "^3.35.1",
     "@tiptap/react": "^3.35.1",
     "@tiptap/starter-kit": "^3.35.1",
+    "fflate": "^0.8.3",
     "idb": "^8.0.4",
     "lucide-react": "^1.85.0",
     "minisearch": "^7.2.0",

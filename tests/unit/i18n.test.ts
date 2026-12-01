@@ -4,14 +4,14 @@ import { bg } from '../../src/i18n/bg';
 /** All leaf strings of the UI dictionary (functions are called with sample arguments). */
 function leaves(value: unknown, path = 'bg'): Array<[string, string]> {
   if (typeof value === 'string') return [[path, value]];
-  if (typeof value === 'function') return [[path, String(value('Х', 2, 3))]];
+  if (typeof value === 'function') return [[path, String(value('Х', 2, 3, 4))]];
   if (Array.isArray(value)) return value.flatMap((v, i) => leaves(v, `${path}[${i}]`));
   if (value && typeof value === 'object') return Object.entries(value).flatMap(([k, v]) => leaves(v, `${path}.${k}`));
   return [];
 }
 
 // Words that legitimately stay in Latin script inside Bulgarian UI text.
-const ALLOWED_LATIN = new Set(['QC', 'SD', 'Levey', 'Jennings', 'Westgard', 's', 'URL', 'https', 'http', 'mailto', 'tel', 'Enter', 'Escape', 'Roche', 'cobas', 'c', 'bg', 'BG', 'X', 'PDF', 'Chrome']);
+const ALLOWED_LATIN = new Set(['QC', 'SD', 'Levey', 'Jennings', 'Westgard', 's', 'URL', 'https', 'http', 'mailto', 'tel', 'Enter', 'Escape', 'Roche', 'cobas', 'c', 'bg', 'BG', 'X', 'PDF', 'Chrome', 'ZIP', 'Google', 'Drive']);
 
 describe('Bulgarian UI dictionary', () => {
   it('has the six default tab names exactly as specified', () => {

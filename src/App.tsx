@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { BackupProvider } from './backup/BackupProvider';
 import { AnalyzerForm } from './components/AnalyzerForm';
 import { ConfirmProvider } from './components/Confirm';
 import { EmptyState } from './components/EmptyState';
@@ -29,7 +30,9 @@ export function App() {
     <ErrorBoundary>
       <ToastProvider>
         <ConfirmProvider>
-          <Shell />
+          <BackupProvider>
+            <Shell />
+          </BackupProvider>
         </ConfirmProvider>
       </ToastProvider>
     </ErrorBoundary>

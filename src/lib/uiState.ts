@@ -4,6 +4,7 @@
 const LAST_TAB = 'lab-notes:lastTab:';
 const THEME = 'lab-notes:theme';
 const INSTALL_CARD = 'lab-notes:installCardDismissed';
+const BACKUP_REMINDER = 'lab-notes:backupReminderShownOn';
 
 function safeGet(key: string): string | null {
   try {
@@ -29,6 +30,12 @@ export const lastTab = {
 export const installCard = {
   dismissed: () => safeGet(INSTALL_CARD) === '1',
   dismiss: () => safeSet(INSTALL_CARD, '1'),
+};
+
+/** Day (YYYY-MM-DD) the backup reminder was last shown, so it appears at most once a day. */
+export const backupReminder = {
+  shownOn: () => safeGet(BACKUP_REMINDER),
+  markShown: (day: string) => safeSet(BACKUP_REMINDER, day),
 };
 
 /** Mirror of the theme setting, read by the inline script in index.html before first paint. */

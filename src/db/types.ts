@@ -83,6 +83,8 @@ export interface Settings {
   theme: ThemeSetting;
   /** Tabs created for every new analyzer. */
   templateTabs: TemplateTab[];
+  /** When the settings last changed (0 = never); the newer copy wins on restore. */
+  updatedAt?: number;
 }
 
 export interface MetaRecord<T = unknown> {

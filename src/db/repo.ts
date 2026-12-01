@@ -58,7 +58,7 @@ export async function updateSettings(patch: Partial<Settings>): Promise<Settings
   const db = await getDB();
   const tx = db.transaction('meta', 'readwrite');
   const rec = (await tx.store.get(SETTINGS_KEY)) as MetaRecord<Partial<Settings>> | undefined;
-  const value: Settings = { ...defaultSettings(), ...rec?.value, ...patch };
+  const value: Settings = { ...defaultSettings(), ...rec?.value, ...patch, updatedAt: now() };
   await Promise.all([tx.store.put({ key: SETTINGS_KEY, value }), tx.done]);
   emitChange();
   return value;
@@ -623,6 +623,138 @@ export function emptyTrash(): Promise<number> {
 
 export function daysLeftInTrash(deletedAt: number, at: number = now()): number {
   return Math.max(0, Math.ceil((deletedAt + TRASH_MS - at) / (24 * 60 * 60 * 1000)));
+}
+
+// ---------------------------------------------------------------------------
+// Backup state and snapshots (export / restore)
+// ---------------------------------------------------------------------------
+
+const BACKUP_KEY = 'backup';
+
+export interface BackupState {
+  lastBackupAt: number | null;
+}
+
+export async function getBackupState(): Promise<BackupState> {
+  const db = await getDB();
+  const rec = (await db.get('meta', BACKUP_KEY)) as MetaRecord<BackupState> | undefined;
+  return { lastBackupAt: rec?.value.lastBackupAt ?? null };
+}
+
+export async function markBackupDone(at: number = now()): Promise<void> {
+  const db = await getDB();
+  await db.put('meta', { key: BACKUP_KEY, value: { lastBackupAt: at } });
+  emitChange();
+}
+
+/** Earliest time any analyzer was created (null when there is no data yet). */
+export async function firstDataAt(): Promise<number | null> {
+  const db = await getDB();
+  const all = (await db.getAll('analyzers')).filter((a) => !a.purged);
+  return all.length ? Math.min(...all.map((a) => a.createdAt)) : null;
+}
+
+/** Every record, including the trash and tombstones (so a restore also restores deletions). */
+export interface Snapshot {
+  analyzers: Analyzer[];
+  tabs: Tab[];
+  attachments: Attachment[];
+  settings: Settings | null;
+}
+
+export async function readSnapshot(): Promise<Snapshot> {
+  const db = await getDB();
+  const tx = db.transaction(['analyzers', 'tabs', 'attachments', 'meta']);
+  const [analyzers, tabs, attachments, settings] = await Promise.all([
+    tx.objectStore('analyzers').getAll(),
+    tx.objectStore('tabs').getAll(),
+    tx.objectStore('attachments').getAll(),
+    tx.objectStore('meta').get(SETTINGS_KEY) as Promise<MetaRecord<Settings> | undefined>,
+  ]);
+  return { analyzers, tabs, attachments, settings: settings?.value ?? null };
+}
+
+export interface MergeResult {
+  analyzers: number;
+  tabs: number;
+  files: number;
+  /** Attachments whose file was missing from the archive. */
+  missingFiles: number;
+  settings: boolean;
+}
+
+/**
+ * Merges a snapshot into the database, record by record: a record is taken when it is
+ * new here or its `updatedAt` is newer than the local copy, so nothing newer is lost.
+ * `files` holds attachment files by attachment id. Runs in one transaction.
+ */
+export async function mergeSnapshot(incoming: Snapshot, files: Map<Id, Blob>): Promise<MergeResult> {
+  const db = await getDB();
+  const tx = db.transaction(['analyzers', 'tabs', 'attachments', 'blobs', 'thumbs', 'meta'], 'readwrite');
+  const [analyzers, tabs, attachments, blobKeys, settingsRec] = await Promise.all([
+    tx.objectStore('analyzers').getAll(),
+    tx.objectStore('tabs').getAll(),
+    tx.objectStore('attachments').getAll(),
+    tx.objectStore('blobs').getAllKeys(),
+    tx.objectStore('meta').get(SETTINGS_KEY) as Promise<MetaRecord<Settings> | undefined>,
+  ]);
+  const local = {
+    analyzers: new Map(analyzers.map((r) => [r.id, r])),
+    tabs: new Map(tabs.map((r) => [r.id, r])),
+    attachments: new Map(attachments.map((r) => [r.id, r])),
+  };
+  const haveBlob = new Set(blobKeys);
+  const newer = (mine: BaseRecord | undefined, theirs: BaseRecord) => !mine || theirs.updatedAt > mine.updatedAt;
+  const result: MergeResult = { analyzers: 0, tabs: 0, files: 0, missingFiles: 0, settings: false };
+  const writes: Promise<unknown>[] = [];
+
+  for (const a of incoming.analyzers) {
+    if (!newer(local.analyzers.get(a.id), a)) continue;
+    writes.push(tx.objectStore('analyzers').put(a));
+    result.analyzers++;
+  }
+  for (const t of incoming.tabs) {
+    if (!newer(local.tabs.get(t.id), t)) continue;
+    const content = t.content ? sanitizeDoc(t.content) : null;
+    writes.push(tx.objectStore('tabs').put({ ...t, content, text: docToText(content) }));
+    result.tabs++;
+  }
+  for (const f of incoming.attachments) {
+    const file = files.get(f.id);
+    if (!newer(local.attachments.get(f.id), f)) {
+      // Local record wins, but restore its file if it went missing.
+      if (file && !haveBlob.has(f.id) && !local.attachments.get(f.id)?.purged) {
+        writes.push(tx.objectStore('blobs').put({ id: f.id, blob: new Blob([file], { type: f.mime }) }));
+      }
+      continue;
+    }
+    if (f.purged) {
+      writes.push(
+        tx.objectStore('attachments').put(f),
+        tx.objectStore('blobs').delete(f.id),
+        tx.objectStore('thumbs').delete(f.id),
+      );
+      result.files++;
+      continue;
+    }
+    if (!file && !haveBlob.has(f.id)) {
+      result.missingFiles++;
+      continue;
+    }
+    writes.push(tx.objectStore('attachments').put(f));
+    if (file && !haveBlob.has(f.id)) {
+      writes.push(tx.objectStore('blobs').put({ id: f.id, blob: new Blob([file], { type: f.mime }) }));
+    }
+    result.files++;
+  }
+  const mySettings = settingsRec?.value;
+  if (incoming.settings && (!mySettings || (incoming.settings.updatedAt ?? 0) > (mySettings.updatedAt ?? 0))) {
+    writes.push(tx.objectStore('meta').put({ key: SETTINGS_KEY, value: incoming.settings }));
+    result.settings = true;
+  }
+  await Promise.all([...writes, tx.done]);
+  if (writes.length) emitChange();
+  return result;
 }
 
 // ---------------------------------------------------------------------------

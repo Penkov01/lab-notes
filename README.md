@@ -3,8 +3,8 @@
 A personal, offline-first note-taking web app for clinical laboratory analyzers. The UI is in Bulgarian.
 All data stays on the device (IndexedDB in the browser). There is no server and no tracking.
 
-> **Status:** milestones (a) local app, (b) attachments + PDF viewer and (c) installable offline app on
-> GitHub Pages are done. Backup and Google Drive sync come next.
+> **Status:** milestones (a) local app, (b) attachments + PDF viewer, (c) installable offline app on
+> GitHub Pages and (d) backup are done. Google Drive sync comes next.
 
 **App:** https://penkov01.github.io/lab-notes/
 
@@ -18,6 +18,20 @@ or the install icon at the right end of the address bar.
 
 After the first visit the app works without internet. Each device keeps its own notes (until the
 Google Drive sync milestone), so use the same device or wait for sync to share notes.
+
+## Back up and restore
+
+Настройки → **Резервно копие**:
+
+- **Изтегли резервно копие** saves one `.zip` file with everything: analyzers, tabs, notes, photos,
+  PDFs, the trash and settings. Keep it somewhere safe (Google Drive, a computer, a USB stick).
+- **Възстанови от резервно копие** (also on the empty start screen) reads such a file. Restoring
+  *adds* to what is on the device: when the same item exists on both sides, the newer version is kept,
+  so restoring an old backup never overwrites newer notes. Restoring the same file twice changes nothing.
+- If there has been no backup for 14 days, the app reminds you (at most once a day).
+
+Inside the ZIP: `backup.json` (all records) and `files/<id>/<name>` (the attachment files, readable
+with any ZIP tool).
 
 ## Updates
 
@@ -41,6 +55,7 @@ typing is saved first, then the app restarts on the new version. Notes are never
 - Full-screen photo viewer with pinch-zoom, double-tap, swipe, download, rename and delete.
 - PDF viewer built on the bundled pdf.js (page navigation, zoom, pinch), so PDFs open inside the app
   even on Android and offline.
+- Backup to one ZIP file and restore (merging by newest version), with a reminder after 14 days.
 - Installable app (PWA) for Android and Windows, works offline after the first visit, and asks before
   switching to a new version.
 - Light, dark and system themes. Sample analyzer for a quick look.
@@ -86,6 +101,7 @@ src/
   lib/              colors and contrast, search (MiniSearch), rich-text helpers, ordering
   editor/           TipTap editor (loaded on demand), toolbar, autosave
   attachments/      file grid, photo viewer, PDF viewer (pdf.js loaded on demand)
+  backup/           ZIP export/import (fflate, streamed), record validation, 14-day reminder
   components/       dialogs, toasts, lists, forms
   screens/          home, analyzer, search, settings, trash, desktop sidebar
 scripts/            copy-pdfjs-assets.mjs: copies pdf.js fonts/cmaps/wasm into public/pdfjs (offline)

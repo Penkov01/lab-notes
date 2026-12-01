@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Monitor, Moon, Plus, RotateCcw, Sun } from 'lucide-react';
+import { BackupCard } from '../backup/BackupCard';
 import { useConfirm } from '../components/Confirm';
 import { EditableRow } from '../components/EditableRow';
 import { InstallButton } from '../components/InstallButton';
@@ -76,6 +77,8 @@ export function SettingsScreen({ isDesktop }: { isDesktop: boolean }) {
             <p className="hint">{bg.pwa.installManual}</p>
           )}
         </section>
+
+        <BackupCard />
 
         <section className="card" aria-labelledby="set-appearance">
           <h2 id="set-appearance">{bg.settings.appearance}</h2>
