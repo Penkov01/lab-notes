@@ -51,6 +51,8 @@ export default defineConfig(({ command, isPreview }) => {
           globIgnores: ['pdfjs/cmaps/**'],
           maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
           navigateFallback: 'index.html',
+          // Real pages, not the app shell.
+          navigateFallbackDenylist: [/privacy\.html$/],
           cleanupOutdatedCaches: true,
           runtimeCaching: [
             {

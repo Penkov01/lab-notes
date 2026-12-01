@@ -147,6 +147,11 @@ export function SettingsScreen({ isDesktop }: { isDesktop: boolean }) {
         <section className="card" aria-labelledby="set-about">
           <h2 id="set-about">{bg.settings.about}</h2>
           <p>{bg.settings.aboutBody}</p>
+          <p>
+            <a href={`${import.meta.env.BASE_URL}privacy.html`} target="_blank" rel="noopener">
+              {bg.settings.privacy}
+            </a>
+          </p>
           <p className="muted small">{bg.settings.version(`${__APP_VERSION__} (${__APP_BUILD__})`)}</p>
         </section>
       </div>
