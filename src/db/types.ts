@@ -39,10 +39,33 @@ export interface Tab extends BaseRecord {
   /** When the note text last changed (null when never edited). */
   contentUpdatedAt: number | null;
   /**
+   * "Предишни версии": when the same tab was changed on two devices, the newest content
+   * wins and the other one is kept here (newest first, at most 5).
+   */
+  history?: TabVersion[];
+  /**
    * True when the tab went to the trash because its analyzer was deleted;
    * restoring the analyzer restores these tabs too.
    */
   deletedWithAnalyzer?: boolean;
+}
+
+export interface TabVersion {
+  content: JSONContent | null;
+  text: string;
+  /** When this version of the note was written. */
+  contentUpdatedAt: number;
+  /** When it was moved into the history. */
+  keptAt: number;
+}
+
+/** What this device last synced for a record (local only, never uploaded). */
+export interface SyncBase {
+  id: Id;
+  updatedAt: number;
+  contentUpdatedAt?: number | null;
+  /** Values of the mergeable fields at the last sync (for three-way merging). */
+  fields?: Record<string, unknown>;
 }
 
 export type AttachmentKind = 'image' | 'pdf';

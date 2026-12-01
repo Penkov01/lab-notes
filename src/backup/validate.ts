@@ -1,5 +1,5 @@
 import type { Snapshot } from '../db/repo';
-import type { Analyzer, Attachment, Settings, Tab, TemplateTab } from '../db/types';
+import type { Analyzer, Attachment, Settings, Tab, TabVersion, TemplateTab } from '../db/types';
 import { DEFAULT_ANALYZER_COLOR, normalizeHex } from '../lib/color';
 
 /**
@@ -53,6 +53,20 @@ export function toTab(v: unknown): Tab | null {
     text: '', // recomputed from the content when restoring
     contentUpdatedAt: num(v.contentUpdatedAt),
     ...(typeof v.deletedWithAnalyzer === 'boolean' && { deletedWithAnalyzer: v.deletedWithAnalyzer }),
+    ...(Array.isArray(v.history) && { history: v.history.map(toVersion).filter((x): x is TabVersion => x !== null).slice(0, 5) }),
+  };
+}
+
+function toVersion(v: unknown): TabVersion | null {
+  if (!isObj(v)) return null;
+  const contentUpdatedAt = num(v.contentUpdatedAt);
+  const keptAt = num(v.keptAt);
+  if (contentUpdatedAt === null || keptAt === null) return null;
+  return {
+    content: isObj(v.content) && v.content.type === 'doc' ? (v.content as TabVersion['content']) : null,
+    text: str(v.text),
+    contentUpdatedAt,
+    keptAt,
   };
 }
 

@@ -3,8 +3,8 @@
 A personal, offline-first note-taking web app for clinical laboratory analyzers. The UI is in Bulgarian.
 All data stays on the device (IndexedDB in the browser). There is no server and no tracking.
 
-> **Status:** milestones (a) local app, (b) attachments + PDF viewer, (c) installable offline app on
-> GitHub Pages and (d) backup are done. Google Drive sync comes next.
+> **Status:** milestones (a)–(e) are done: local app, attachments + PDF viewer, installable offline
+> app on GitHub Pages, backup, Google Drive sync. Next: (f) polish.
 
 **App:** https://penkov01.github.io/lab-notes/
 
@@ -18,6 +18,31 @@ or the install icon at the right end of the address bar.
 
 After the first visit the app works without internet. Each device keeps its own notes (until the
 Google Drive sync milestone), so use the same device or wait for sync to share notes.
+
+## Sync with Google Drive
+
+Настройки → **Синхронизация с Google Drive** → **Свържи с Google**, and choose the Google account.
+Use the same account on the phone and the laptop.
+
+- Notes, photos and PDFs go to a folder **Лабораторни бележки** in that account's Google Drive
+  (one file per analyzer, files in the subfolder **Файлове**). The app can only see files it created
+  (scope `drive.file`).
+- The app always works offline and never needs to be signed in to read or edit. Changes are sent
+  a few seconds after editing, when the app opens, when the connection returns, and with
+  **Синхронизирай сега** (or a tap on the sync indicator).
+- Status: синхронизирано / синхронизиране… / офлайн / изисква вход / грешка, with the time of the
+  last sync.
+- Google's access lasts about an hour. After that the app shows **Свържи отново с Google**: one tap,
+  nothing is lost meanwhile.
+- If the same tab was changed on both devices before they synced, the newest note wins and the
+  other one is kept under **Предишни версии** (last 5), where it can be restored.
+- Deletions sync too (the trash works across devices). **Прекъсни връзката** stops syncing; notes
+  stay on the device and in Drive.
+
+Google Cloud setup (already done for this app): project "Lab Notes", Google Drive API enabled,
+Google Auth Platform with audience *External*, scope `drive.file`, published *In production*, OAuth
+client of type *Web application* with JavaScript origins `https://penkov01.github.io` and
+`http://localhost:5173`. The client ID is in `src/config.ts` (public by design); there is no secret.
 
 ## Back up and restore
 
@@ -55,6 +80,7 @@ typing is saved first, then the app restarts on the new version. Notes are never
 - Full-screen photo viewer with pinch-zoom, double-tap, swipe, download, rename and delete.
 - PDF viewer built on the bundled pdf.js (page navigation, zoom, pinch), so PDFs open inside the app
   even on Android and offline.
+- Google Drive sync between devices (local-first), with a status indicator and conflict history.
 - Backup to one ZIP file and restore (merging by newest version), with a reminder after 14 days.
 - Installable app (PWA) for Android and Windows, works offline after the first visit, and asks before
   switching to a new version.
@@ -102,6 +128,8 @@ src/
   editor/           TipTap editor (loaded on demand), toolbar, autosave
   attachments/      file grid, photo viewer, PDF viewer (pdf.js loaded on demand)
   backup/           ZIP export/import (fflate, streamed), record validation, 14-day reminder
+  sync/             SyncProvider interface, Google Drive provider, sync engine (record-level
+                    three-way merge, tombstones, "Предишни версии"), Google sign-in, scheduler
   components/       dialogs, toasts, lists, forms
   screens/          home, analyzer, search, settings, trash, desktop sidebar
 scripts/            copy-pdfjs-assets.mjs: copies pdf.js fonts/cmaps/wasm into public/pdfjs (offline)

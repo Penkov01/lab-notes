@@ -1,4 +1,5 @@
 import { execSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { attach, editor, makePdf, makePng, waitSaved } from './helpers';
@@ -6,6 +7,7 @@ import { serveDist } from './static-server';
 
 const DIST = join(process.cwd(), 'dist');
 const DIST_NEXT = join(process.cwd(), 'dist-e2e-update');
+const VERSION = (JSON.parse(readFileSync(join(process.cwd(), 'package.json'), 'utf8')) as { version: string }).version;
 
 test.beforeEach(({ page }) => {
   page.on('pageerror', (err) => {
@@ -127,7 +129,7 @@ test('a new version shows "Има нова версия - Обнови" and upda
     await reloaded;
 
     await page.goto(`${server.url}#/settings`);
-    await expect(page.getByText('Версия 0.3.0 (next123)')).toBeVisible();
+    await expect(page.getByText(`Версия ${VERSION} (next123)`)).toBeVisible();
     await page.goto(server.url);
     await page.getByRole('link', { name: /^Преди обновяване/ }).first().click();
     await expect(editor(page)).toContainText('Тези бележки трябва да останат');

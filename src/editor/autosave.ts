@@ -39,7 +39,13 @@ export function initialContent(
 
 export interface AutosaverOptions {
   tabId: string;
-  save: (content: JSONContent) => Promise<unknown>;
+  /**
+   * Stores the content. `basedOn` is the stored version the editor started from; returns
+   * the new stored version (contentUpdatedAt).
+   */
+  save: (content: JSONContent, basedOn: number | null) => Promise<number | null | void>;
+  /** Stored version shown when the editor opened. */
+  initialVersion?: number | null;
   onStatus: (status: SaveStatus) => void;
   delayMs?: number;
   retryMs?: number;
@@ -54,12 +60,14 @@ export interface AutosaverOptions {
 export function createAutosaver({
   tabId,
   save,
+  initialVersion = null,
   onStatus,
   delayMs = 700,
   retryMs = 3000,
   now = Date.now,
 }: AutosaverOptions) {
   let pending: DocSnapshot | null = null;
+  let version: number | null = initialVersion;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let chain: Promise<void> = Promise.resolve();
 
@@ -74,7 +82,7 @@ export function createAutosaver({
     onStatus('saving');
     const run = chain.then(async () => {
       try {
-        await save(content);
+        version = (await save(content, version)) ?? version;
         if (!pending) onStatus('saved');
       } catch (err) {
         console.error(err);
@@ -99,6 +107,12 @@ export function createAutosaver({
     },
     flush,
     hasPending: () => pending !== null,
+    /** The stored version of the note the editor currently shows. */
+    version: () => version,
+    /** The editor now shows a version saved elsewhere. */
+    showVersion: (v: number | null) => {
+      version = v;
+    },
     /** Stops tracking this saver (editor closed); a save in progress still completes. */
     dispose: () => {
       active.delete(saver);

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Monitor, Moon, Plus, RotateCcw, Sun } from 'lucide-react';
 import { BackupCard } from '../backup/BackupCard';
+import { SyncCard } from '../sync/SyncUi';
 import { useConfirm } from '../components/Confirm';
 import { EditableRow } from '../components/EditableRow';
 import { InstallButton } from '../components/InstallButton';
@@ -64,6 +65,8 @@ export function SettingsScreen({ isDesktop }: { isDesktop: boolean }) {
     <>
       <TopBar back={!isDesktop} title={bg.settings.title} />
       <div className="screen settings">
+        <SyncCard />
+
         <section className="card" aria-labelledby="set-install">
           <h2 id="set-install">{bg.pwa.installTitle}</h2>
           {install.installed ? (

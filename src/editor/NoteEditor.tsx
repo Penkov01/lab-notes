@@ -38,7 +38,8 @@ function NoteEditor({ tab }: NoteEditorProps) {
   const [saver] = useState(() =>
     createAutosaver({
       tabId: tab.id,
-      save: (content) => repo.updateTabContent(tab.id, content),
+      initialVersion: tab.contentUpdatedAt,
+      save: async (content, basedOn) => (await repo.updateTabContent(tab.id, content, basedOn)).contentUpdatedAt,
       onStatus: setStatus,
     }),
   );
@@ -57,6 +58,19 @@ function NoteEditor({ tab }: NoteEditorProps) {
   useEffect(() => {
     editor.setOptions({ editorProps: editorProps(tab.name) });
   }, [editor, tab.name]);
+
+  // The note was changed elsewhere (sync from another device, another window, a restored
+  // version). Show it, unless the user is typing: then their text wins when saved and the
+  // other version goes into "Предишни версии" (see repo.updateTabContent).
+  const incoming = tab.contentUpdatedAt;
+  const incomingContent = tab.content;
+  useEffect(() => {
+    const shown = saver.version();
+    if (incoming === null || incoming === shown || (shown !== null && incoming < shown)) return;
+    if (saver.hasPending() || status === 'saving') return;
+    saver.showVersion(incoming);
+    editor.commands.setContent(incomingContent ?? '', { emitUpdate: false });
+  }, [editor, saver, status, incoming, incomingContent]);
 
   useEffect(() => {
     const onVisibility = () => {
@@ -109,4 +123,8 @@ function NoteEditor({ tab }: NoteEditorProps) {
   );
 }
 
-export default memo(NoteEditor, (prev, next) => prev.tab.id === next.tab.id && prev.tab.name === next.tab.name);
+export default memo(
+  NoteEditor,
+  (prev, next) =>
+    prev.tab.id === next.tab.id && prev.tab.name === next.tab.name && prev.tab.contentUpdatedAt === next.tab.contentUpdatedAt,
+);

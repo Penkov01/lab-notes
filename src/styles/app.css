@@ -2031,3 +2031,132 @@ legend {
 .restore-hint {
   margin-top: 12px;
 }
+
+/* ---------- Sync ---------- */
+
+.sync-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-size: 0.88rem;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.sync-status:hover {
+  background: var(--hover);
+}
+
+.sync-status svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+.sync-status.icon-btn {
+  justify-content: center;
+  padding: 0;
+}
+
+.sync-status.icon-btn svg {
+  width: 22px;
+  height: 22px;
+}
+
+.sync-status.is-idle svg {
+  color: #15803d;
+}
+
+:root[data-theme='dark'] .sync-status.is-idle svg {
+  color: #4ade80;
+}
+
+.sync-status.is-needsAuth svg,
+.sync-status.is-error svg,
+.sync-line.is-needsAuth svg,
+.sync-line.is-error svg {
+  color: var(--danger);
+}
+
+.sync-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 16px;
+  border-bottom: 1px solid color-mix(in srgb, var(--danger) 30%, var(--border));
+  background: color-mix(in srgb, var(--danger) 8%, var(--surface));
+}
+
+.sync-banner svg {
+  width: 20px;
+  height: 20px;
+  color: var(--danger);
+}
+
+.sync-banner p {
+  flex: 1 1 240px;
+  margin: 0;
+  font-size: 0.92rem;
+}
+
+.sync-account {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.sync-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-2);
+  font-size: 0.92rem;
+}
+
+.sync-line svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+/* Previous versions */
+.history-btn {
+  margin-top: 4px;
+  padding-left: 0;
+}
+
+.history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.history-item {
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.history-date {
+  margin: 0 0 6px;
+  font-weight: 600;
+}
+
+.history-text {
+  max-height: 9.5em;
+  margin: 0 0 10px;
+  overflow: auto;
+  color: var(--text-2);
+  white-space: pre-line;
+}

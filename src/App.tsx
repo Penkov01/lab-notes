@@ -6,6 +6,8 @@ import { EmptyState } from './components/EmptyState';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { ToastProvider, useToast } from './components/Toast';
 import { PwaStatus } from './components/PwaStatus';
+import { syncManager } from './sync/manager';
+import { SyncBanner, SyncNotices } from './sync/SyncUi';
 import { Loading } from './components/TopBar';
 import { getDB, onDatabaseBlocking } from './db/db';
 import * as repo from './db/repo';
@@ -53,6 +55,7 @@ function Shell() {
       () => {
         void requestPersistentStorage();
         repo.purgeExpired().catch((err: unknown) => console.error(err));
+        syncManager.start().catch((err: unknown) => console.error(err));
       },
       (err: unknown) => {
         console.error(err);
@@ -134,13 +137,20 @@ function Shell() {
   return (
     <AppActionsContext.Provider value={actions}>
       <PwaStatus />
+      <SyncNotices />
       {isDesktop ? (
         <div className="layout layout-desktop">
           <Sidebar analyzers={analyzers} route={route} />
-          <main className="main">{screen}</main>
+          <main className="main">
+            <SyncBanner />
+            {screen}
+          </main>
         </div>
       ) : (
-        <main className="layout layout-mobile">{screen}</main>
+        <main className="layout layout-mobile">
+          <SyncBanner />
+          {screen}
+        </main>
       )}
       <AnalyzerForm
         open={form !== null}

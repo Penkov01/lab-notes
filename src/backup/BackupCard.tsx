@@ -10,10 +10,10 @@ import { isBackupOverdue } from './reminder';
 export function BackupCard() {
   const { busy, exportNow, chooseRestoreFile } = useBackup();
   const info = useLive(async () => {
-    const [state, first] = await Promise.all([repo.getBackupState(), repo.firstDataAt()]);
+    const [state, first, sync] = await Promise.all([repo.getBackupState(), repo.firstDataAt(), repo.getMeta<{ lastSyncAt: number | null }>('syncMeta')]);
     return {
       last: state.lastBackupAt,
-      overdue: isBackupOverdue({ lastBackupAt: state.lastBackupAt, firstDataAt: first, now: Date.now() }),
+      overdue: isBackupOverdue({ lastBackupAt: state.lastBackupAt, lastSyncAt: sync?.lastSyncAt ?? null, firstDataAt: first, now: Date.now() }),
     };
   }, []);
 

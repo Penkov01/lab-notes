@@ -3,6 +3,7 @@ import { Plus, Search, Settings, Trash2 } from 'lucide-react';
 import { AnalyzerList } from '../components/AnalyzerList';
 import { EmptyState } from '../components/EmptyState';
 import { InstallCard } from '../components/InstallButton';
+import { SyncStatusButton } from '../sync/SyncUi';
 import { Link } from '../components/Link';
 import { TopBar } from '../components/TopBar';
 import type { Analyzer } from '../db/types';
@@ -22,6 +23,7 @@ export function HomeScreen({ analyzers }: { analyzers: Analyzer[] }) {
         title={bg.app.title}
         actions={
           <>
+            <SyncStatusButton compact />
             <Link to={paths.search()} className="icon-btn" aria-label={bg.nav.search} title={bg.nav.search}>
               <Search aria-hidden />
             </Link>

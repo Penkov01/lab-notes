@@ -102,10 +102,10 @@ export function BackupProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let cancelled = false;
     const timer = setTimeout(() => {
-      Promise.all([repo.getBackupState(), repo.firstDataAt()])
-        .then(([state, first]) => {
+      Promise.all([repo.getBackupState(), repo.firstDataAt(), repo.getMeta<{ lastSyncAt: number | null }>('syncMeta')])
+        .then(([state, first, sync]) => {
           if (cancelled || backupReminder.shownOn() === today()) return;
-          if (!isBackupOverdue({ lastBackupAt: state.lastBackupAt, firstDataAt: first, now: Date.now() })) return;
+          if (!isBackupOverdue({ lastBackupAt: state.lastBackupAt, lastSyncAt: sync?.lastSyncAt ?? null, firstDataAt: first, now: Date.now() })) return;
           backupReminder.markShown(today());
           toast({
             message: bg.backup.reminder(state.lastBackupAt ? formatDate(state.lastBackupAt) : null),

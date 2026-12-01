@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState, type CSSProperties } from 'react';
 import { ArrowLeft, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { Attachments } from '../attachments/Attachments';
 import { useConfirm } from '../components/Confirm';
+import { HistoryButton } from '../components/HistoryDialog';
 import { Link } from '../components/Link';
 import { TabBar, tabColorStyle } from '../components/TabBar';
 import { TabForm } from '../components/TabForm';
@@ -148,6 +149,7 @@ export function AnalyzerScreen({ analyzerId, tabId, isDesktop }: AnalyzerScreenP
             <p className="muted small" data-testid="last-change">
               {active.contentUpdatedAt ? bg.tabs.lastChange(formatDateTime(active.contentUpdatedAt)) : bg.tabs.neverEdited}
             </p>
+            <HistoryButton tab={active} />
           </div>
           <Attachments key={`files-${active.id}`} tab={active} />
           <Suspense fallback={<div className="editor-loading">{bg.editor.loading}</div>}>

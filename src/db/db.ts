@@ -1,5 +1,5 @@
 import { openDB, type DBSchema, type IDBPDatabase, type IDBPTransaction, type StoreNames } from 'idb';
-import type { Analyzer, Attachment, BlobRecord, MetaRecord, Tab } from './types';
+import type { Analyzer, Attachment, BlobRecord, MetaRecord, SyncBase, Tab } from './types';
 
 export const DB_NAME = 'lab-notes';
 
@@ -10,6 +10,7 @@ export interface LabNotesDB extends DBSchema {
   attachments: { key: string; value: Attachment; indexes: { tabId: string } };
   blobs: { key: string; value: BlobRecord };
   thumbs: { key: string; value: BlobRecord };
+  syncBase: { key: string; value: SyncBase };
 }
 
 type UpgradeTx = IDBPTransaction<LabNotesDB, StoreNames<LabNotesDB>[], 'versionchange'>;
@@ -35,11 +36,22 @@ export const migrations: Migration[] = [
     db.createObjectStore('blobs', { keyPath: 'id' });
     db.createObjectStore('thumbs', { keyPath: 'id' });
   },
+  // v3: what was last synced for each record (sync conflict detection).
+  (db) => {
+    db.createObjectStore('syncBase', { keyPath: 'id' });
+  },
 ];
 
 export const DB_VERSION = migrations.length;
 
 let dbPromise: Promise<IDBPDatabase<LabNotesDB>> | null = null;
+let dbName = DB_NAME;
+
+/** Tests only: simulate several devices by switching between databases. */
+export async function useDatabaseName(name: string): Promise<void> {
+  await closeDB();
+  dbName = name;
+}
 let blockedHandler: (() => void) | null = null;
 
 /** Called when a newer version of the app (in another window) needs to upgrade the database. */
@@ -48,7 +60,7 @@ export function onDatabaseBlocking(fn: () => void): void {
 }
 
 export function openDatabase(version = DB_VERSION): Promise<IDBPDatabase<LabNotesDB>> {
-  return openDB<LabNotesDB>(DB_NAME, version, {
+  return openDB<LabNotesDB>(dbName, version, {
     upgrade(db, oldVersion, newVersion, tx) {
       const target = newVersion ?? version;
       for (let v = oldVersion; v < target; v++) migrations[v](db, tx);

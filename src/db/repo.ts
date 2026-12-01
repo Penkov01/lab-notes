@@ -4,6 +4,7 @@ import { DEFAULT_ANALYZER_COLOR, DEFAULT_TAB_COLORS, PALETTE, normalizeHex } fro
 import { newId } from '../lib/ids';
 import { byOrder, nextOrder, planMove } from '../lib/order';
 import { buildDoc, docToText, sanitizeDoc } from '../lib/richtext';
+import { mergeHistory } from '../sync/merge';
 import { getDB } from './db';
 import { emitChange } from './events';
 import type {
@@ -15,6 +16,7 @@ import type {
   Id,
   MetaRecord,
   Settings,
+  SyncBase,
   Tab,
   TabInput,
   TabScope,
@@ -278,15 +280,33 @@ export async function updateTab(id: Id, patch: Partial<TabInput>): Promise<Tab> 
   return next;
 }
 
-/** Saves the note of a tab (TipTap JSON) and its plain-text copy for search. */
-export async function updateTabContent(id: Id, content: JSONContent): Promise<Tab> {
+/**
+ * Saves the note of a tab (TipTap JSON) and its plain-text copy for search.
+ * `basedOn` is the version the editor started from: if the stored note changed meanwhile
+ * (sync, another window), that version is kept in "Предишни версии" instead of being lost.
+ */
+export async function updateTabContent(id: Id, content: JSONContent, basedOn?: number | null): Promise<Tab> {
   const clean = sanitizeDoc(content);
   const db = await getDB();
   const tx = db.transaction('tabs', 'readwrite');
   const tab = await tx.store.get(id);
   if (!tab) throw new Error(`Tab ${id} not found`);
-  const t = now();
-  const next: Tab = { ...tab, content: clean, text: docToText(clean), contentUpdatedAt: t, updatedAt: t };
+  const t = Math.max(now(), (tab.contentUpdatedAt ?? 0) + 1);
+  let history = tab.history;
+  if (basedOn !== undefined && (tab.contentUpdatedAt ?? null) !== basedOn && tab.text.trim()) {
+    history = mergeHistory(
+      [{ content: tab.content, text: tab.text, contentUpdatedAt: tab.contentUpdatedAt ?? tab.updatedAt, keptAt: t }],
+      tab.history,
+    );
+  }
+  const next: Tab = {
+    ...tab,
+    content: clean,
+    text: docToText(clean),
+    contentUpdatedAt: t,
+    updatedAt: t,
+    ...(history && { history }),
+  };
   await Promise.all([tx.store.put(next), tx.done]);
   emitChange();
   return next;
@@ -716,7 +736,11 @@ export async function mergeSnapshot(incoming: Snapshot, files: Map<Id, Blob>): P
   for (const t of incoming.tabs) {
     if (!newer(local.tabs.get(t.id), t)) continue;
     const content = t.content ? sanitizeDoc(t.content) : null;
-    writes.push(tx.objectStore('tabs').put({ ...t, content, text: docToText(content) }));
+    const history = t.history?.map((v) => {
+      const c = v.content ? sanitizeDoc(v.content) : null;
+      return { ...v, content: c, text: docToText(c) };
+    });
+    writes.push(tx.objectStore('tabs').put({ ...t, content, text: docToText(content), ...(history && { history }) }));
     result.tabs++;
   }
   for (const f of incoming.attachments) {
@@ -772,4 +796,114 @@ export async function listAllLive(): Promise<{ analyzers: Analyzer[]; tabs: Tab[
   const live = analyzers.filter(isLive).sort(byOrder);
   const ids = new Set(live.map((a) => a.id));
   return { analyzers: live, tabs: tabs.filter((t) => isLive(t) && ids.has(t.analyzerId)).sort(byOrder) };
+}
+
+// ---------------------------------------------------------------------------
+// Sync support (local side). Sync state and tokens never leave this device.
+// ---------------------------------------------------------------------------
+
+export async function getSyncBases(): Promise<Map<Id, SyncBase>> {
+  const db = await getDB();
+  return new Map((await db.getAll('syncBase')).map((b) => [b.id, b]));
+}
+
+export async function setSyncBases(bases: SyncBase[]): Promise<void> {
+  if (!bases.length) return;
+  const db = await getDB();
+  const tx = db.transaction('syncBase', 'readwrite');
+  await Promise.all([...bases.map((b) => tx.store.put(b)), tx.done]);
+}
+
+export async function blobIds(): Promise<Set<Id>> {
+  const db = await getDB();
+  return new Set(await db.getAllKeys('blobs'));
+}
+
+/** Stores a downloaded attachment file (files are immutable, so an existing one is kept). */
+export async function putBlobIfMissing(id: Id, blob: Blob): Promise<void> {
+  const db = await getDB();
+  const tx = db.transaction('blobs', 'readwrite');
+  if (!(await tx.store.getKey(id))) await tx.store.put({ id, blob });
+  await tx.done;
+}
+
+export interface SyncWrite {
+  analyzers: Analyzer[];
+  tabs: Tab[];
+  attachments: Attachment[];
+  /** updatedAt of each record when sync read it (undefined = it did not exist). */
+  expected: Map<Id, number | undefined>;
+}
+
+/**
+ * Writes merged records from a sync. A record that was changed locally while the sync
+ * was running is NOT overwritten (the user's newer edit wins; the next sync merges it).
+ * Returns the ids that were skipped for that reason.
+ */
+export async function applySync(w: SyncWrite): Promise<Set<Id>> {
+  const db = await getDB();
+  const tx = db.transaction(['analyzers', 'tabs', 'attachments', 'blobs', 'thumbs'], 'readwrite');
+  const skipped = new Set<Id>();
+  const writes: Promise<unknown>[] = [];
+  const unchanged = async (store: 'analyzers' | 'tabs' | 'attachments', id: Id) => {
+    const current = await tx.objectStore(store).get(id);
+    if (current?.updatedAt === w.expected.get(id)) return true;
+    skipped.add(id);
+    return false;
+  };
+  for (const a of w.analyzers) {
+    if (await unchanged('analyzers', a.id)) writes.push(tx.objectStore('analyzers').put(a));
+  }
+  for (const t of w.tabs) {
+    if (!(await unchanged('tabs', t.id))) continue;
+    const content = t.content ? sanitizeDoc(t.content) : null;
+    const history = t.history?.map((v) => {
+      const c = v.content ? sanitizeDoc(v.content) : null;
+      return { ...v, content: c, text: docToText(c) };
+    });
+    writes.push(tx.objectStore('tabs').put({ ...t, content, text: docToText(content), ...(history && { history }) }));
+  }
+  for (const f of w.attachments) {
+    if (!(await unchanged('attachments', f.id))) continue;
+    writes.push(tx.objectStore('attachments').put(f));
+    if (f.purged) writes.push(tx.objectStore('blobs').delete(f.id), tx.objectStore('thumbs').delete(f.id));
+  }
+  await Promise.all([...writes, tx.done]);
+  if (writes.length) emitChange();
+  return skipped;
+}
+
+/** Forgets what was synced (after disconnecting). Notes on the device are kept. */
+export async function clearSyncBases(): Promise<void> {
+  const db = await getDB();
+  await db.clear('syncBase');
+}
+
+export async function getMeta<T>(key: string): Promise<T | undefined> {
+  const db = await getDB();
+  return ((await db.get('meta', key)) as MetaRecord<T> | undefined)?.value;
+}
+
+export async function setMeta<T>(key: string, value: T | undefined): Promise<void> {
+  const db = await getDB();
+  if (value === undefined) await db.delete('meta', key);
+  else await db.put('meta', { key, value });
+}
+
+/** Restores a previous version of a tab's note; the current note goes into the history. */
+export async function restoreTabVersion(tabId: Id, keptAt: number, contentUpdatedAt: number): Promise<Tab> {
+  const db = await getDB();
+  const tx = db.transaction('tabs', 'readwrite');
+  const tab = await tx.store.get(tabId);
+  if (!tab) throw new Error(`Tab ${tabId} not found`);
+  const version = tab.history?.find((v) => v.keptAt === keptAt && v.contentUpdatedAt === contentUpdatedAt);
+  if (!version) throw new Error('Version not found');
+  const t = now();
+  const others = (tab.history ?? []).filter((v) => v !== version);
+  const current = { content: tab.content, text: tab.text, contentUpdatedAt: tab.contentUpdatedAt ?? tab.updatedAt, keptAt: t };
+  const history = [current, ...others].sort((x, y) => y.contentUpdatedAt - x.contentUpdatedAt).slice(0, 5);
+  const next: Tab = { ...tab, content: version.content, text: version.text, contentUpdatedAt: t, updatedAt: t, history };
+  await Promise.all([tx.store.put(next), tx.done]);
+  emitChange();
+  return next;
 }
