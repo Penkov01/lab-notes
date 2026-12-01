@@ -1,0 +1,69 @@
+import type { JSONContent } from '@tiptap/core';
+
+export type Id = string;
+
+/**
+ * Every synced record carries these fields.
+ * - `deletedAt` set: the record is in the trash (or purged, see `purged`).
+ * - `purged`: content was removed after 30 days in the trash. The tiny tombstone
+ *   stays forever so that deletions propagate correctly during sync.
+ */
+export interface BaseRecord {
+  id: Id;
+  createdAt: number;
+  updatedAt: number;
+  deletedAt: number | null;
+  purged?: true;
+}
+
+export interface Analyzer extends BaseRecord {
+  name: string;
+  /** Manufacturer / model, optional (empty string when not set). */
+  model: string;
+  description: string;
+  color: string;
+  /** Sort key (fractional, so moving one item only changes that item). */
+  order: number;
+}
+
+export interface Tab extends BaseRecord {
+  analyzerId: Id;
+  name: string;
+  /** Hex color, or null for the neutral style. */
+  color: string | null;
+  order: number;
+  /** TipTap document JSON, or null when nothing was written yet. */
+  content: JSONContent | null;
+  /** Plain-text copy of `content`, used by search. */
+  text: string;
+  /** When the note text last changed (null when never edited). */
+  contentUpdatedAt: number | null;
+  /**
+   * True when the tab went to the trash because its analyzer was deleted;
+   * restoring the analyzer restores these tabs too.
+   */
+  deletedWithAnalyzer?: boolean;
+}
+
+export interface TemplateTab {
+  id: Id;
+  name: string;
+  color: string | null;
+}
+
+export type ThemeSetting = 'light' | 'dark' | 'system';
+
+export interface Settings {
+  theme: ThemeSetting;
+  /** Tabs created for every new analyzer. */
+  templateTabs: TemplateTab[];
+}
+
+export interface MetaRecord<T = unknown> {
+  key: string;
+  value: T;
+}
+
+export type AnalyzerInput = Pick<Analyzer, 'name' | 'model' | 'description' | 'color'>;
+export type TabInput = Pick<Tab, 'name' | 'color'>;
+export type TabScope = 'one' | 'all';

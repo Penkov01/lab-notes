@@ -1,0 +1,32 @@
+# Dependencies and build output
+node_modules/
+dist/
+dev-dist/
+coverage/
+*.tsbuildinfo
+
+# Test output
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+
+# Logs, OS and editor files
+*.log
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# Secrets and local config (never commit these)
+.env
+.env.*
+!.env.example
+*.local
+
+# Personal data must never be committed: backups and exports stay on the device
+*.zip
+backups/
+exports/
