@@ -7,6 +7,19 @@ import { useLive } from '../hooks/useLive';
 import { bg } from '../i18n/bg';
 import { formatDate } from '../lib/format';
 
+const nameOf = (item: repo.TrashItem) => repo.trashRecord(item).name || bg.trash.untitled;
+
+function describe(item: repo.TrashItem): string {
+  switch (item.kind) {
+    case 'analyzer':
+      return bg.trash.kindAnalyzer(item.tabCount, item.fileCount);
+    case 'tab':
+      return bg.trash.kindTab(item.analyzerName, item.fileCount);
+    case 'attachment':
+      return bg.trash.kindAttachment(item.tabName, item.analyzerName);
+  }
+}
+
 export function TrashScreen({ isDesktop }: { isDesktop: boolean }) {
   const items = useLive(() => repo.listTrash(), []);
   const confirm = useConfirm();
@@ -14,19 +27,17 @@ export function TrashScreen({ isDesktop }: { isDesktop: boolean }) {
 
   if (!items) return <Loading />;
 
-  const nameOf = (item: repo.TrashItem) =>
-    (item.kind === 'analyzer' ? item.analyzer.name : item.tab.name) || bg.trash.untitled;
-
   const restore = async (item: repo.TrashItem) => {
     if (item.kind === 'analyzer') await repo.restoreAnalyzer(item.analyzer.id);
-    else await repo.restoreTab(item.tab.id);
+    else if (item.kind === 'tab') await repo.restoreTab(item.tab.id);
+    else await repo.restoreAttachment(item.attachment.id);
     toast({ message: bg.trash.restored(nameOf(item)) });
   };
 
   const forever = async (item: repo.TrashItem) => {
     const ok = await confirm({ title: bg.trash.confirmForeverTitle, body: bg.trash.confirmForeverBody(nameOf(item)) });
     if (!ok) return;
-    await repo.purgeNow(item.kind === 'analyzer' ? item.analyzer.id : item.tab.id);
+    await repo.purgeNow(repo.trashRecord(item).id);
     toast({ message: bg.trash.purged });
   };
 
@@ -57,17 +68,14 @@ export function TrashScreen({ isDesktop }: { isDesktop: boolean }) {
         ) : (
           <ul className="trash-list">
             {items.map((item) => {
-              const id = item.kind === 'analyzer' ? item.analyzer.id : item.tab.id;
-              const deletedAt = item.kind === 'analyzer' ? item.analyzer.deletedAt! : item.tab.deletedAt!;
+              const record = repo.trashRecord(item);
               return (
-                <li key={id} className="trash-item">
+                <li key={record.id} className="trash-item">
                   <div className="trash-text">
                     <span className="trash-name">{nameOf(item)}</span>
+                    <span className="muted small">{describe(item)}</span>
                     <span className="muted small">
-                      {item.kind === 'analyzer' ? bg.trash.kindAnalyzer(item.tabCount) : bg.trash.kindTab(item.analyzerName)}
-                    </span>
-                    <span className="muted small">
-                      {bg.trash.deletedOn(formatDate(deletedAt), repo.daysLeftInTrash(deletedAt))}
+                      {bg.trash.deletedOn(formatDate(record.deletedAt!), repo.daysLeftInTrash(record.deletedAt!))}
                     </span>
                   </div>
                   <div className="trash-actions">

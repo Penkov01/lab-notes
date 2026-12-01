@@ -30,3 +30,6 @@ desktop.ini
 *.zip
 backups/
 exports/
+
+# Copied from node_modules by scripts/copy-pdfjs-assets.mjs
+public/pdfjs/

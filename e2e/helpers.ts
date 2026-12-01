@@ -66,3 +66,60 @@ export function contrast(a: RGB, b: RGB): number {
   const [x, y] = [lum(a), lum(b)];
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 }
+
+/** A small valid PDF with one line of text per page (Helvetica, not embedded: exercises the bundled fonts). */
+export function makePdf(pages: string[]): Buffer {
+  const objs: string[] = [];
+  objs[1] = '<< /Type /Catalog /Pages 2 0 R >>';
+  objs[2] = `<< /Type /Pages /Kids [${pages.map((_, i) => `${4 + i * 2} 0 R`).join(' ')}] /Count ${pages.length} >>`;
+  objs[3] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>';
+  pages.forEach((text, i) => {
+    const stream = `BT /F1 48 Tf 72 680 Td (${text}) Tj ET`;
+    objs[4 + i * 2] =
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents ${5 + i * 2} 0 R >>`;
+    objs[5 + i * 2] = `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`;
+  });
+  let out = '%PDF-1.4\n';
+  const offsets: number[] = [];
+  for (let i = 1; i < objs.length; i++) {
+    offsets[i] = Buffer.byteLength(out, 'latin1');
+    out += `${i} 0 obj\n${objs[i]}\nendobj\n`;
+  }
+  const xref = Buffer.byteLength(out, 'latin1');
+  out += `xref\n0 ${objs.length}\n0000000000 65535 f \n`;
+  for (let i = 1; i < objs.length; i++) out += `${String(offsets[i]).padStart(10, '0')} 00000 n \n`;
+  out += `trailer\n<< /Size ${objs.length} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(out, 'latin1');
+}
+
+/** A PNG of the given size, drawn in the browser (a grid, so scaling is visible). */
+export async function makePng(page: Page, width: number, height: number): Promise<Buffer> {
+  const b64 = await page.evaluate(
+    async ([w, h]) => {
+      const canvas = new OffscreenCanvas(w, h);
+      const ctx = canvas.getContext('2d')!;
+      ctx.fillStyle = '#dbeafe';
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#1d4ed8';
+      ctx.lineWidth = 8;
+      for (let x = 0; x < w; x += 200) ctx.strokeRect(x, 0, 200, h);
+      for (let y = 0; y < h; y += 200) ctx.strokeRect(0, y, w, 200);
+      const blob = await canvas.convertToBlob({ type: 'image/png' });
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      let bin = '';
+      for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      return btoa(bin);
+    },
+    [width, height] as const,
+  );
+  return Buffer.from(b64, 'base64');
+}
+
+type UploadFile = { name: string; mimeType: string; buffer: Buffer };
+
+/** Uses the "Прикачи файл" button and the real file chooser. */
+export async function attach(page: Page, files: UploadFile[]) {
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Прикачи файл' }).click();
+  await (await chooser).setFiles(files);
+}

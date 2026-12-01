@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState, type CSSProperties } from 'react';
 import { ArrowLeft, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { Attachments } from '../attachments/Attachments';
 import { useConfirm } from '../components/Confirm';
 import { Link } from '../components/Link';
 import { TabBar, tabColorStyle } from '../components/TabBar';
@@ -148,6 +149,7 @@ export function AnalyzerScreen({ analyzerId, tabId, isDesktop }: AnalyzerScreenP
               {active.contentUpdatedAt ? bg.tabs.lastChange(formatDateTime(active.contentUpdatedAt)) : bg.tabs.neverEdited}
             </p>
           </div>
+          <Attachments key={`files-${active.id}`} tab={active} />
           <Suspense fallback={<div className="editor-loading">{bg.editor.loading}</div>}>
             <NoteEditor key={active.id} tab={active} />
           </Suspense>

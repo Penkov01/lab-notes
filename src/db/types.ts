@@ -45,6 +45,32 @@ export interface Tab extends BaseRecord {
   deletedWithAnalyzer?: boolean;
 }
 
+export type AttachmentKind = 'image' | 'pdf';
+
+/**
+ * A file attached to a tab. The file itself is immutable and lives in the `blobs`
+ * store under the same id; renaming changes only this metadata record.
+ */
+export interface Attachment extends BaseRecord {
+  tabId: Id;
+  analyzerId: Id;
+  /** Display name, without extension (added back on download). */
+  name: string;
+  mime: string;
+  kind: AttachmentKind;
+  /** Size of the stored file in bytes. */
+  size: number;
+  width: number | null;
+  height: number | null;
+  pageCount: number | null;
+}
+
+/** Binary data (the attachment file or its thumbnail), keyed by attachment id. */
+export interface BlobRecord {
+  id: Id;
+  blob: Blob;
+}
+
 export interface TemplateTab {
   id: Id;
   name: string;

@@ -6,7 +6,7 @@ import tseslint from 'typescript-eslint';
 import noUiLiterals from './eslint-rules/no-ui-literals.js';
 
 export default defineConfig([
-  globalIgnores(['dist', 'dev-dist', 'coverage', 'playwright-report', 'test-results', 'node_modules']),
+  globalIgnores(['dist', 'dev-dist', 'coverage', 'playwright-report', 'test-results', 'node_modules', 'public/pdfjs']),
   js.configs.recommended,
   tseslint.configs.recommended,
   {

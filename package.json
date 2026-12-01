@@ -5,8 +5,10 @@
   "type": "module",
   "description": "Personal offline-first notes about laboratory analyzers (Bulgarian UI).",
   "scripts": {
+    "predev": "node scripts/copy-pdfjs-assets.mjs",
     "dev": "vite",
     "dev:phone": "vite --host",
+    "prebuild": "node scripts/copy-pdfjs-assets.mjs",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "typecheck": "tsc -b",
@@ -14,7 +16,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "e2e": "playwright test",
-    "check": "npm run typecheck && npm run lint && npm run test"
+    "check": "npm run typecheck && npm run lint && npm run test",
+    "predev:phone": "node scripts/copy-pdfjs-assets.mjs"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
@@ -31,6 +34,7 @@
     "idb": "^8.0.4",
     "lucide-react": "^1.85.0",
     "minisearch": "^7.2.0",
+    "pdfjs-dist": "^6.5.438",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

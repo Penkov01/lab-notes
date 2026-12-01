@@ -1,5 +1,5 @@
 import { openDB, type DBSchema, type IDBPDatabase, type IDBPTransaction, type StoreNames } from 'idb';
-import type { Analyzer, MetaRecord, Tab } from './types';
+import type { Analyzer, Attachment, BlobRecord, MetaRecord, Tab } from './types';
 
 export const DB_NAME = 'lab-notes';
 
@@ -7,6 +7,9 @@ export interface LabNotesDB extends DBSchema {
   analyzers: { key: string; value: Analyzer };
   tabs: { key: string; value: Tab; indexes: { analyzerId: string } };
   meta: { key: string; value: MetaRecord };
+  attachments: { key: string; value: Attachment; indexes: { tabId: string } };
+  blobs: { key: string; value: BlobRecord };
+  thumbs: { key: string; value: BlobRecord };
 }
 
 type UpgradeTx = IDBPTransaction<LabNotesDB, StoreNames<LabNotesDB>[], 'versionchange'>;
@@ -24,6 +27,13 @@ export const migrations: Migration[] = [
     const tabs = db.createObjectStore('tabs', { keyPath: 'id' });
     tabs.createIndex('analyzerId', 'analyzerId');
     db.createObjectStore('meta', { keyPath: 'key' });
+  },
+  // v2: attachments (metadata), their files (blobs) and thumbnails.
+  (db) => {
+    const attachments = db.createObjectStore('attachments', { keyPath: 'id' });
+    attachments.createIndex('tabId', 'tabId');
+    db.createObjectStore('blobs', { keyPath: 'id' });
+    db.createObjectStore('thumbs', { keyPath: 'id' });
   },
 ];
 

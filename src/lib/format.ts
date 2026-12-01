@@ -41,3 +41,10 @@ export function formatBytes(n: number): string {
   const num = new Intl.NumberFormat(locale, { maximumFractionDigits: v < 10 && i > 0 ? 1 : 0 }).format(v);
   return `${num} ${units[i]}`;
 }
+
+/** "2026-12-01 21.05": sortable and safe in file names on every system. */
+export function fileStamp(ms: number): string {
+  const d = new Date(ms);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}.${p(d.getMinutes())}`;
+}

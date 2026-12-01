@@ -9,6 +9,8 @@ import { emitChange } from './events';
 import type {
   Analyzer,
   AnalyzerInput,
+  Attachment,
+  AttachmentKind,
   BaseRecord,
   Id,
   MetaRecord,
@@ -332,6 +334,127 @@ export async function restoreTab(id: Id): Promise<void> {
 }
 
 // ---------------------------------------------------------------------------
+// Attachments
+// ---------------------------------------------------------------------------
+
+const byCreated = (a: Attachment, b: Attachment) => a.createdAt - b.createdAt;
+
+export async function listAttachments(tabId: Id): Promise<Attachment[]> {
+  const db = await getDB();
+  return (await db.getAllFromIndex('attachments', 'tabId', tabId)).filter(isLive).sort(byCreated);
+}
+
+export async function getAttachment(id: Id): Promise<Attachment | undefined> {
+  const db = await getDB();
+  return db.get('attachments', id);
+}
+
+/** The stored file of an attachment. */
+export async function getAttachmentBlob(id: Id): Promise<Blob | undefined> {
+  const db = await getDB();
+  return (await db.get('blobs', id))?.blob;
+}
+
+export async function getThumb(id: Id): Promise<Blob | undefined> {
+  const db = await getDB();
+  return (await db.get('thumbs', id))?.blob;
+}
+
+/** Stores a (re)generated thumbnail. Derived data: no change notification. */
+export async function putThumb(id: Id, blob: Blob): Promise<void> {
+  const db = await getDB();
+  await db.put('thumbs', { id, blob });
+}
+
+export interface NewAttachment {
+  blob: Blob;
+  mime: string;
+  kind: AttachmentKind;
+  name: string;
+  width: number | null;
+  height: number | null;
+  pageCount: number | null;
+  thumb: Blob | null;
+}
+
+/** Adds a file to a tab: metadata, file and thumbnail are written in one transaction. */
+export async function addAttachment(tabId: Id, file: NewAttachment): Promise<Attachment> {
+  const name = requireName(file.name);
+  const db = await getDB();
+  const tx = db.transaction(['tabs', 'attachments', 'blobs', 'thumbs'], 'readwrite');
+  const tab = await tx.objectStore('tabs').get(tabId);
+  if (!tab || !isLive(tab)) throw new Error(`Tab ${tabId} not found`);
+  const t = now();
+  const attachment: Attachment = {
+    id: newId(),
+    tabId,
+    analyzerId: tab.analyzerId,
+    name,
+    mime: file.mime,
+    kind: file.kind,
+    size: file.blob.size,
+    width: file.width,
+    height: file.height,
+    pageCount: file.pageCount,
+    createdAt: t,
+    updatedAt: t,
+    deletedAt: null,
+  };
+  const writes: Promise<unknown>[] = [
+    tx.objectStore('attachments').put(attachment),
+    tx.objectStore('blobs').put({ id: attachment.id, blob: file.blob }),
+  ];
+  if (file.thumb) writes.push(tx.objectStore('thumbs').put({ id: attachment.id, blob: file.thumb }));
+  await Promise.all([...writes, tx.done]);
+  emitChange();
+  return attachment;
+}
+
+/** Renaming changes only the metadata; the file itself is immutable. */
+export async function renameAttachment(id: Id, name: string): Promise<Attachment> {
+  const clean = requireName(name);
+  const db = await getDB();
+  const tx = db.transaction('attachments', 'readwrite');
+  const a = await tx.store.get(id);
+  if (!a) throw new Error(`Attachment ${id} not found`);
+  const next: Attachment = { ...a, name: clean, updatedAt: now() };
+  await Promise.all([tx.store.put(next), tx.done]);
+  emitChange();
+  return next;
+}
+
+export async function deleteAttachment(id: Id): Promise<void> {
+  const db = await getDB();
+  const tx = db.transaction('attachments', 'readwrite');
+  const a = await tx.store.get(id);
+  if (!a || !isLive(a)) return;
+  const t = now();
+  await Promise.all([tx.store.put({ ...a, deletedAt: t, updatedAt: t }), tx.done]);
+  emitChange();
+}
+
+/** Restores an attachment; its tab and analyzer come back too if they are in the trash. */
+export async function restoreAttachment(id: Id): Promise<void> {
+  const db = await getDB();
+  const tx = db.transaction(['analyzers', 'tabs', 'attachments'], 'readwrite');
+  const att = await tx.objectStore('attachments').get(id);
+  if (!att || isLive(att) || att.purged) return;
+  const tab = await tx.objectStore('tabs').get(att.tabId);
+  const analyzer = tab && (await tx.objectStore('analyzers').get(tab.analyzerId));
+  if (!tab || tab.purged || !analyzer || analyzer.purged) return;
+  const t = now();
+  const writes: Promise<unknown>[] = [
+    tx.objectStore('attachments').put({ ...att, deletedAt: null, updatedAt: t }),
+  ];
+  if (!isLive(tab)) {
+    writes.push(tx.objectStore('tabs').put({ ...tab, deletedAt: null, deletedWithAnalyzer: false, updatedAt: t }));
+  }
+  if (!isLive(analyzer)) writes.push(tx.objectStore('analyzers').put({ ...analyzer, deletedAt: null, updatedAt: t }));
+  await Promise.all([...writes, tx.done]);
+  emitChange();
+}
+
+// ---------------------------------------------------------------------------
 // Trash
 // ---------------------------------------------------------------------------
 
@@ -339,39 +462,68 @@ export interface TrashedAnalyzer {
   kind: 'analyzer';
   analyzer: Analyzer;
   tabCount: number;
+  fileCount: number;
 }
 
 export interface TrashedTab {
   kind: 'tab';
   tab: Tab;
   analyzerName: string;
+  fileCount: number;
 }
 
-export type TrashItem = TrashedAnalyzer | TrashedTab;
+export interface TrashedAttachment {
+  kind: 'attachment';
+  attachment: Attachment;
+  tabName: string;
+  analyzerName: string;
+}
+
+export type TrashItem = TrashedAnalyzer | TrashedTab | TrashedAttachment;
 
 const inTrash = (r: BaseRecord) => r.deletedAt !== null && !r.purged;
-const deletedAtOf = (item: TrashItem) => (item.kind === 'analyzer' ? item.analyzer.deletedAt! : item.tab.deletedAt!);
+
+export function trashRecord(item: TrashItem): Analyzer | Tab | Attachment {
+  return item.kind === 'analyzer' ? item.analyzer : item.kind === 'tab' ? item.tab : item.attachment;
+}
 
 /** Items in the trash, most recently deleted first. */
 export async function listTrash(): Promise<TrashItem[]> {
   const db = await getDB();
-  const tx = db.transaction(['analyzers', 'tabs']);
-  const [analyzers, tabs] = await Promise.all([
+  const tx = db.transaction(['analyzers', 'tabs', 'attachments']);
+  const [analyzers, tabs, attachments] = await Promise.all([
     tx.objectStore('analyzers').getAll(),
     tx.objectStore('tabs').getAll(),
+    tx.objectStore('attachments').getAll(),
   ]);
-  const byId = new Map(analyzers.map((a) => [a.id, a]));
+  const analyzerById = new Map(analyzers.map((a) => [a.id, a]));
+  const tabById = new Map(tabs.map((t) => [t.id, t]));
+  const liveFiles = (tabId: Id) => attachments.filter((f) => f.tabId === tabId && isLive(f)).length;
   const items: TrashItem[] = [];
+
   for (const a of analyzers.filter(inTrash)) {
-    const tabCount = tabs.filter((t) => t.analyzerId === a.id && t.deletedWithAnalyzer && inTrash(t)).length;
-    items.push({ kind: 'analyzer', analyzer: a, tabCount });
+    const its = tabs.filter((t) => t.analyzerId === a.id && t.deletedWithAnalyzer && inTrash(t));
+    items.push({
+      kind: 'analyzer',
+      analyzer: a,
+      tabCount: its.length,
+      fileCount: its.reduce((n, t) => n + liveFiles(t.id), 0),
+    });
   }
-  for (const tab of tabs.filter((t) => inTrash(t) && !t.deletedWithAnalyzer)) {
-    const a = byId.get(tab.analyzerId);
+  for (const tab of tabs.filter(inTrash)) {
+    const a = analyzerById.get(tab.analyzerId);
     if (!a || a.purged) continue;
-    items.push({ kind: 'tab', tab, analyzerName: a.name });
+    // Tabs deleted together with their analyzer are shown as part of it (while it is in the trash).
+    if (tab.deletedWithAnalyzer && !isLive(a)) continue;
+    items.push({ kind: 'tab', tab, analyzerName: a.name, fileCount: liveFiles(tab.id) });
   }
-  return items.sort((x, y) => deletedAtOf(y) - deletedAtOf(x));
+  for (const att of attachments.filter(inTrash)) {
+    const tab = tabById.get(att.tabId);
+    const a = tab && analyzerById.get(tab.analyzerId);
+    if (!tab || tab.purged || !a || a.purged) continue;
+    items.push({ kind: 'attachment', attachment: att, tabName: tab.name, analyzerName: a.name });
+  }
+  return items.sort((x, y) => trashRecord(y).deletedAt! - trashRecord(x).deletedAt!);
 }
 
 function purgedAnalyzer(a: Analyzer, t: number): Analyzer {
@@ -391,35 +543,69 @@ function purgedTab(tab: Tab, t: number): Tab {
   };
 }
 
+function purgedAttachment(att: Attachment, t: number): Attachment {
+  return {
+    ...att,
+    name: '',
+    size: 0,
+    width: null,
+    height: null,
+    pageCount: null,
+    purged: true,
+    deletedAt: att.deletedAt ?? t,
+    updatedAt: t,
+  };
+}
+
 /**
  * Removes content of trash items. `shouldPurge` picks the records; tombstones stay.
- * Purging an analyzer purges all its tabs.
+ * Purging an analyzer purges all its tabs; purging a tab purges its files.
  */
 async function purgeWhere(shouldPurge: (r: BaseRecord) => boolean): Promise<number> {
   const db = await getDB();
-  const tx = db.transaction(['analyzers', 'tabs'], 'readwrite');
-  const [analyzers, tabs] = await Promise.all([
+  const tx = db.transaction(['analyzers', 'tabs', 'attachments', 'blobs', 'thumbs'], 'readwrite');
+  const [analyzers, tabs, attachments] = await Promise.all([
     tx.objectStore('analyzers').getAll(),
     tx.objectStore('tabs').getAll(),
+    tx.objectStore('attachments').getAll(),
   ]);
   const t = now();
-  const purgedIds = new Set<Id>();
+  const purgedAnalyzers = new Set<Id>();
+  const purgedTabs = new Set<Id>();
   const writes: Promise<unknown>[] = [];
+  let count = 0;
   for (const a of analyzers) {
     if (inTrash(a) && shouldPurge(a)) {
-      purgedIds.add(a.id);
+      purgedAnalyzers.add(a.id);
       writes.push(tx.objectStore('analyzers').put(purgedAnalyzer(a, t)));
+      count++;
     }
   }
   for (const tab of tabs) {
-    if (tab.purged) continue;
-    if (purgedIds.has(tab.analyzerId) || (inTrash(tab) && !tab.deletedWithAnalyzer && shouldPurge(tab))) {
+    if (tab.purged) {
+      purgedTabs.add(tab.id);
+      continue;
+    }
+    if (purgedAnalyzers.has(tab.analyzerId) || (inTrash(tab) && !tab.deletedWithAnalyzer && shouldPurge(tab))) {
+      purgedTabs.add(tab.id);
       writes.push(tx.objectStore('tabs').put(purgedTab(tab, t)));
+      count++;
+    }
+  }
+  for (const att of attachments) {
+    if (att.purged) continue;
+    if (purgedTabs.has(att.tabId) || (inTrash(att) && shouldPurge(att))) {
+      writes.push(
+        tx.objectStore('attachments').put(purgedAttachment(att, t)),
+        tx.objectStore('blobs').delete(att.id),
+        tx.objectStore('thumbs').delete(att.id),
+      );
+      count++;
     }
   }
   await Promise.all([...writes, tx.done]);
-  if (writes.length) emitChange();
-  return writes.length;
+  if (count) emitChange();
+  return count;
 }
 
 /** Purges everything that has been in the trash for 30 days or more. */

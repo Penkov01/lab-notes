@@ -3,9 +3,9 @@
 A personal, offline-first note-taking web app for clinical laboratory analyzers. The UI is in Bulgarian.
 All data stays on the device (IndexedDB in the browser). There is no server and no tracking.
 
-> **Status:** milestone (a), the local app, is done. Attachments, installable PWA and GitHub Pages
-> deployment, backup, and Google Drive sync come in the next milestones. Until the PWA milestone the
-> app runs only on the development computer.
+> **Status:** milestones (a) local app and (b) attachments + PDF viewer are done. Installable PWA and
+> GitHub Pages deployment, backup, and Google Drive sync come next. Until the PWA milestone the app
+> runs only on the development computer.
 
 ## What works now
 
@@ -18,6 +18,12 @@ All data stays on the device (IndexedDB in the browser). There is no server and 
 - Search across analyzer names, tab names and notes (case-insensitive, finds parts of words).
 - Trash: items are kept 30 days, then their content is removed; a tiny marker stays so that a future
   sync knows the item was deleted.
+- Files per tab: photos and PDFs (several at once). On phones there is also a "Снимай" (camera)
+  button. Photos are shrunk to at most 1600 px (JPEG quality 0.8, location data removed); if that
+  fails the original is kept. Limit: 25 MB per file.
+- Full-screen photo viewer with pinch-zoom, double-tap, swipe, download, rename and delete.
+- PDF viewer built on the bundled pdf.js (page navigation, zoom, pinch), so PDFs open inside the app
+  even on Android and offline.
 - Light, dark and system themes. Sample analyzer for a quick look.
 
 ## Run it on your computer
@@ -54,8 +60,10 @@ src/
   db/               IndexedDB schema + migrations (db.ts), data access (repo.ts), types
   lib/              colors and contrast, search (MiniSearch), rich-text helpers, ordering
   editor/           TipTap editor (loaded on demand), toolbar, autosave
+  attachments/      file grid, photo viewer, PDF viewer (pdf.js loaded on demand)
   components/       dialogs, toasts, lists, forms
   screens/          home, analyzer, search, settings, trash, desktop sidebar
+scripts/            copy-pdfjs-assets.mjs: copies pdf.js fonts/cmaps/wasm into public/pdfjs (offline)
 eslint-rules/       custom rule: no hardcoded UI strings outside src/i18n/bg.ts
 tests/unit/         Vitest: data layer, migrations, search, colors, autosave, dictionary
 e2e/                Playwright: end-to-end flows on mobile and desktop viewports
@@ -66,6 +74,7 @@ e2e/                Playwright: end-to-end flows on mobile and desktop viewports
 - Database migrations in `src/db/db.ts` are append-only. Never edit or remove an existing step;
   an app update must never lose data. `tests/unit/migrations.test.ts` checks upgrades from every
   older version.
+- Attachment files are immutable (stored in the `blobs` store); renaming only changes metadata.
 - Records are never hard-deleted: deletion sets `deletedAt`, and after 30 days the content is purged
   but the record (tombstone) is kept for sync.
 - This repository contains code only. Personal notes live in the browser, never in the repo.
