@@ -69,6 +69,7 @@ function NoteEditor({ tab }: NoteEditorProps) {
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('pagehide', onPageHide);
       void saver.flush();
+      saver.dispose();
     };
   }, [saver]);
 

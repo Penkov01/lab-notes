@@ -9,7 +9,8 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? 'github' : 'list',
   use: {
-    baseURL: `http://localhost:${PORT}/`,
+    // Same path as on GitHub Pages.
+    baseURL: `http://localhost:${PORT}/lab-notes/`,
     locale: 'bg-BG',
     timezoneId: 'Europe/Sofia',
     trace: 'retain-on-failure',
@@ -21,7 +22,7 @@ export default defineConfig({
   webServer: {
     // Tests run against the production build, the same files GitHub Pages will serve.
     command: 'npm run build && npm run preview',
-    url: `http://localhost:${PORT}/`,
+    url: `http://localhost:${PORT}/lab-notes/`,
     reuseExistingServer: !process.env.CI,
     timeout: 180_000,
   },

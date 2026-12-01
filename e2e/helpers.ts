@@ -17,7 +17,7 @@ export async function tabNames(page: Page): Promise<string[]> {
 
 /** Opens the start screen (or desktop home) and waits for the app to load. */
 export async function goHome(page: Page) {
-  await page.goto('/#/');
+  await page.goto('./#/');
   await expect(page.getByRole('button', { name: /^Добави (първия )?апарат$/ }).first()).toBeVisible();
 }
 

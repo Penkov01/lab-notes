@@ -11,7 +11,7 @@ function leaves(value: unknown, path = 'bg'): Array<[string, string]> {
 }
 
 // Words that legitimately stay in Latin script inside Bulgarian UI text.
-const ALLOWED_LATIN = new Set(['QC', 'SD', 'Levey', 'Jennings', 'Westgard', 's', 'URL', 'https', 'http', 'mailto', 'tel', 'Enter', 'Escape', 'Roche', 'cobas', 'c', 'bg', 'BG', 'X', 'PDF']);
+const ALLOWED_LATIN = new Set(['QC', 'SD', 'Levey', 'Jennings', 'Westgard', 's', 'URL', 'https', 'http', 'mailto', 'tel', 'Enter', 'Escape', 'Roche', 'cobas', 'c', 'bg', 'BG', 'X', 'PDF', 'Chrome']);
 
 describe('Bulgarian UI dictionary', () => {
   it('has the six default tab names exactly as specified', () => {

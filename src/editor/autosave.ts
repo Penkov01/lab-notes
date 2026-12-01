@@ -18,6 +18,15 @@ interface RecentSave {
  */
 const recent = new Map<string, RecentSave>();
 
+/** Savers of the open editors and saves still in progress (flushed before an app update). */
+const active = new Set<{ flush: () => Promise<void> }>();
+const inflight = new Set<Promise<void>>();
+
+/** Saves everything that is still pending in any open editor. */
+export async function flushAllSavers(): Promise<void> {
+  await Promise.all([...[...active].map((s) => s.flush()), ...inflight]);
+}
+
 /** Starting content for a tab: the session's latest content if it is newer than the stored one. */
 export function initialContent(
   tabId: string,
@@ -63,7 +72,7 @@ export function createAutosaver({
     const content = doc.toJSON();
     recent.set(tabId, { content, at: now() });
     onStatus('saving');
-    chain = chain.then(async () => {
+    const run = chain.then(async () => {
       try {
         await save(content);
         if (!pending) onStatus('saved');
@@ -75,10 +84,13 @@ export function createAutosaver({
         timer = setTimeout(() => void flush(), retryMs);
       }
     });
-    return chain;
+    chain = run;
+    inflight.add(run);
+    void run.finally(() => inflight.delete(run));
+    return run;
   };
 
-  return {
+  const saver = {
     change(doc: DocSnapshot) {
       pending = doc;
       onStatus('dirty');
@@ -87,5 +99,11 @@ export function createAutosaver({
     },
     flush,
     hasPending: () => pending !== null,
+    /** Stops tracking this saver (editor closed); a save in progress still completes. */
+    dispose: () => {
+      active.delete(saver);
+    },
   };
+  active.add(saver);
+  return saver;
 }

@@ -3,6 +3,7 @@
  */
 const LAST_TAB = 'lab-notes:lastTab:';
 const THEME = 'lab-notes:theme';
+const INSTALL_CARD = 'lab-notes:installCardDismissed';
 
 function safeGet(key: string): string | null {
   try {
@@ -23,6 +24,11 @@ function safeSet(key: string, value: string): void {
 export const lastTab = {
   get: (analyzerId: string) => safeGet(LAST_TAB + analyzerId),
   set: (analyzerId: string, tabId: string) => safeSet(LAST_TAB + analyzerId, tabId),
+};
+
+export const installCard = {
+  dismissed: () => safeGet(INSTALL_CARD) === '1',
+  dismiss: () => safeSet(INSTALL_CARD, '1'),
 };
 
 /** Mirror of the theme setting, read by the inline script in index.html before first paint. */

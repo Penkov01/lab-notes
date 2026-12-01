@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Plus, Search, Settings, Trash2 } from 'lucide-react';
 import { AnalyzerList } from '../components/AnalyzerList';
 import { EmptyState } from '../components/EmptyState';
+import { InstallCard } from '../components/InstallButton';
 import { Link } from '../components/Link';
 import { TopBar } from '../components/TopBar';
 import type { Analyzer } from '../db/types';
@@ -34,6 +35,7 @@ export function HomeScreen({ analyzers }: { analyzers: Analyzer[] }) {
         }
       />
       <div className="screen">
+        <InstallCard />
         {analyzers.length === 0 ? (
           <EmptyState onAdd={addAnalyzer} onLoadSample={() => void loadSample()} />
         ) : (

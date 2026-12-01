@@ -49,7 +49,7 @@ test('photos are compressed, viewed full-screen, renamed, downloaded and deleted
   await expect(page.getByRole('button', { name: 'Отвори „Грешка E-12“' })).toHaveCount(0);
   await expect(page.getByText('„Грешка E-12“ е преместен в кошчето')).toBeVisible();
 
-  await page.goto('/#/trash');
+  await page.goto('./#/trash');
   await expect(page.getByText(/^Файл в „Как се въвеждат контроли“/)).toBeVisible();
   await page.getByRole('button', { name: 'Възстанови' }).click();
   await page.goBack();

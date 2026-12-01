@@ -3,9 +3,26 @@
 A personal, offline-first note-taking web app for clinical laboratory analyzers. The UI is in Bulgarian.
 All data stays on the device (IndexedDB in the browser). There is no server and no tracking.
 
-> **Status:** milestones (a) local app and (b) attachments + PDF viewer are done. Installable PWA and
-> GitHub Pages deployment, backup, and Google Drive sync come next. Until the PWA milestone the app
-> runs only on the development computer.
+> **Status:** milestones (a) local app, (b) attachments + PDF viewer and (c) installable offline app on
+> GitHub Pages are done. Backup and Google Drive sync come next.
+
+**App:** https://penkov01.github.io/lab-notes/
+
+## Install
+
+**Android (Chrome):** open the link above, then tap **Инсталирай приложението** (on the start screen
+or in Настройки). If there is no button: Chrome menu (⋮) → *Install app* / *Add to Home screen*.
+
+**Windows (Edge or Chrome):** open the link, then click **Инсталирай приложението** in the sidebar,
+or the install icon at the right end of the address bar.
+
+After the first visit the app works without internet. Each device keeps its own notes (until the
+Google Drive sync milestone), so use the same device or wait for sync to share notes.
+
+## Updates
+
+When a new version is published, the app shows **Има нова версия – Обнови**. Tap **Обнови**: unsaved
+typing is saved first, then the app restarts on the new version. Notes are never touched by updates.
 
 ## What works now
 
@@ -24,6 +41,8 @@ All data stays on the device (IndexedDB in the browser). There is no server and 
 - Full-screen photo viewer with pinch-zoom, double-tap, swipe, download, rename and delete.
 - PDF viewer built on the bundled pdf.js (page navigation, zoom, pinch), so PDFs open inside the app
   even on Android and offline.
+- Installable app (PWA) for Android and Windows, works offline after the first visit, and asks before
+  switching to a new version.
 - Light, dark and system themes. Sample analyzer for a quick look.
 
 ## Run it on your computer
@@ -48,9 +67,15 @@ prints. (Installing the app on the phone comes with the PWA milestone.)
 | `npm run build`     | Type-check and build the production files into `dist/`               |
 | `npm run preview`   | Serve the production build on http://localhost:4173                  |
 | `npm run check`     | Type-check, lint (including the "no hardcoded UI text" rule) and unit tests |
-| `npm run e2e`       | Playwright tests on a phone-sized and a desktop browser              |
+| `npm run e2e`       | Playwright tests on a phone-sized and a desktop browser (incl. offline and update tests) |
 
 First time only, for the browser tests: `npx playwright install chromium`.
+
+## Deployment
+
+`.github/workflows/deploy.yml` builds and publishes to GitHub Pages on every push to `main`
+(repository Settings → Pages → Source: *GitHub Actions*). The app is served from `/lab-notes/`; the
+Vite `base` option and the manifest `scope`/`start_url` use that path (`vite.config.ts`).
 
 ## Project layout
 

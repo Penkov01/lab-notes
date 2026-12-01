@@ -1955,3 +1955,43 @@ legend {
   font-size: 0.9rem;
   opacity: 0.85;
 }
+
+/* ---------- Install ---------- */
+
+.install-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 16px;
+  padding: 12px 8px 12px 16px;
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border));
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+}
+
+.install-card p {
+  flex: 1 1 220px;
+  margin: 0;
+}
+
+.install-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.sidebar-install {
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+}
+
+.sidebar-install svg {
+  color: var(--accent);
+}

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { FlaskConical, Plus, Search, Settings, Trash2 } from 'lucide-react';
 import { AnalyzerList } from '../components/AnalyzerList';
+import { InstallButton } from '../components/InstallButton';
 import { Link } from '../components/Link';
 import type { Analyzer } from '../db/types';
 import { useAppActions } from '../hooks/useAppActions';
@@ -41,6 +42,7 @@ export function Sidebar({ analyzers, route }: { analyzers: Analyzer[]; route: Ro
         {bg.analyzers.add}
       </button>
       <nav className="sidebar-foot">
+        <InstallButton className="sidebar-link sidebar-install" />
         <Link to={paths.trash()} className="sidebar-link" aria-current={current('trash')}>
           <Trash2 aria-hidden />
           {bg.nav.trash}

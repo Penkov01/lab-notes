@@ -20,7 +20,7 @@ test.beforeEach(({ page }) => {
 });
 
 test('fresh start shows the empty state; a new analyzer gets the six default tabs in order', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('./');
   await expect(page.getByRole('heading', { name: 'Все още няма апарати' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Добави първия апарат' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Зареди примерен апарат' })).toBeVisible();
@@ -86,7 +86,7 @@ test('Bulgarian text persists across reload and search finds it regardless of ca
   await expect(editor(page)).toContainText(text);
 
   for (const query of ['КОНТРОЛИТЕ', 'контролите', 'калибр', 'сутр']) {
-    await page.goto(`/#/search`);
+    await page.goto(`./#/search`);
     await page.getByRole('searchbox', { name: 'Търси' }).fill(query);
     await expect(page.getByRole('link', { name: /Как се въвеждат контроли/ })).toBeVisible();
   }
@@ -126,7 +126,7 @@ test('delete moves an analyzer to the trash; undo and restore bring it back', as
   await page.getByRole('button', { name: 'Изтрий апарата' }).click();
   await page.getByRole('dialog', { name: 'Изтриване на апарат' }).getByRole('button', { name: 'Изтрий' }).click();
   await expect(page.getByText('„За изтриване“ е преместен в кошчето').last()).toBeVisible();
-  await page.goto('/#/trash');
+  await page.goto('./#/trash');
   await expect(page.getByText('За изтриване', { exact: true })).toBeVisible();
   await expect(page.getByText(/остават 30 дни/)).toBeVisible();
   await page.getByRole('button', { name: 'Възстанови' }).click();
@@ -136,7 +136,7 @@ test('delete moves an analyzer to the trash; undo and restore bring it back', as
 });
 
 test('the sample analyzer can be loaded from the empty state', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('./');
   await page.getByRole('button', { name: 'Зареди примерен апарат' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Примерен анализатор' })).toBeVisible();
   await expect(editor(page)).toContainText('Нов лот контроли');
@@ -171,7 +171,7 @@ test('tabs can be renamed and reordered', async ({ page }) => {
 });
 
 test('template tabs from settings are used for new analyzers', async ({ page }) => {
-  await page.goto('/#/settings');
+  await page.goto('./#/settings');
   await page.getByRole('button', { name: 'Добави таб в шаблона' }).click();
   const dialog = page.getByRole('dialog', { name: 'Нов таб' });
   await dialog.getByLabel('Име на таба').fill('Калибрации');
@@ -181,7 +181,7 @@ test('template tabs from settings are used for new analyzers', async ({ page }) 
 });
 
 test('the theme setting is applied and remembered', async ({ page }) => {
-  await page.goto('/#/settings');
+  await page.goto('./#/settings');
   await page.getByText('Тъмна', { exact: true }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await page.reload();

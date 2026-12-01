@@ -5,7 +5,8 @@ import { themeMirror } from '../lib/uiState';
 import { useLive } from './useLive';
 import { useMediaQuery } from './useMediaQuery';
 
-const THEME_COLORS = { light: '#f5f6f8', dark: '#14161a' } as const;
+// Matches the top bars, so the phone's status bar blends in.
+const THEME_COLORS = { light: '#ffffff', dark: '#1c1f24' } as const;
 
 const isTheme = (v: unknown): v is ThemeSetting => v === 'light' || v === 'dark' || v === 'system';
 

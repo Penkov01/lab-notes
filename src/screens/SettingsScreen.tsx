@@ -2,12 +2,14 @@ import { useState } from 'react';
 import { Monitor, Moon, Plus, RotateCcw, Sun } from 'lucide-react';
 import { useConfirm } from '../components/Confirm';
 import { EditableRow } from '../components/EditableRow';
+import { InstallButton } from '../components/InstallButton';
 import { SortableList } from '../components/SortableList';
 import { TabForm } from '../components/TabForm';
 import { Loading, TopBar } from '../components/TopBar';
 import * as repo from '../db/repo';
 import type { TemplateTab, ThemeSetting } from '../db/types';
 import { useAppActions } from '../hooks/useAppActions';
+import { useInstall } from '../hooks/useInstall';
 import { useLive } from '../hooks/useLive';
 import { bg } from '../i18n/bg';
 import { formatBytes } from '../lib/format';
@@ -24,6 +26,7 @@ export function SettingsScreen({ isDesktop }: { isDesktop: boolean }) {
   const settings = useLive(() => repo.getSettings(), []);
   const storage = useLive(() => getStorageInfo(), []);
   const { loadSample } = useAppActions();
+  const install = useInstall();
   const confirm = useConfirm();
   const [form, setForm] = useState<{ tpl?: TemplateTab } | null>(null);
 
@@ -60,6 +63,20 @@ export function SettingsScreen({ isDesktop }: { isDesktop: boolean }) {
     <>
       <TopBar back={!isDesktop} title={bg.settings.title} />
       <div className="screen settings">
+        <section className="card" aria-labelledby="set-install">
+          <h2 id="set-install">{bg.pwa.installTitle}</h2>
+          {install.installed ? (
+            <p>{bg.pwa.installed}</p>
+          ) : install.canInstall ? (
+            <>
+              <p className="hint">{bg.pwa.installHint}</p>
+              <InstallButton />
+            </>
+          ) : (
+            <p className="hint">{bg.pwa.installManual}</p>
+          )}
+        </section>
+
         <section className="card" aria-labelledby="set-appearance">
           <h2 id="set-appearance">{bg.settings.appearance}</h2>
           <fieldset className="segmented">
@@ -124,7 +141,7 @@ export function SettingsScreen({ isDesktop }: { isDesktop: boolean }) {
         <section className="card" aria-labelledby="set-about">
           <h2 id="set-about">{bg.settings.about}</h2>
           <p>{bg.settings.aboutBody}</p>
-          <p className="muted small">{bg.settings.version(__APP_VERSION__)}</p>
+          <p className="muted small">{bg.settings.version(`${__APP_VERSION__} (${__APP_BUILD__})`)}</p>
         </section>
       </div>
 

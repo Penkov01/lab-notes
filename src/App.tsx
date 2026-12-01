@@ -4,6 +4,7 @@ import { ConfirmProvider } from './components/Confirm';
 import { EmptyState } from './components/EmptyState';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { ToastProvider, useToast } from './components/Toast';
+import { PwaStatus } from './components/PwaStatus';
 import { Loading } from './components/TopBar';
 import { getDB, onDatabaseBlocking } from './db/db';
 import * as repo from './db/repo';
@@ -129,6 +130,7 @@ function Shell() {
 
   return (
     <AppActionsContext.Provider value={actions}>
+      <PwaStatus />
       {isDesktop ? (
         <div className="layout layout-desktop">
           <Sidebar analyzers={analyzers} route={route} />
